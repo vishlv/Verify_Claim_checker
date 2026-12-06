@@ -1,0 +1,914 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Break a statement into claims and inspect the evidence behind each one."
+    />
+    <title>Verity — Claim checker</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #1d2925;
+        --muted: #6f7b75;
+        --line: #e4e9e5;
+        --paper: #fbfcfa;
+        --surface: #fff;
+        --green: #23755b;
+        --green-dark: #185940;
+        --green-pale: #eaf4ee;
+        --amber: #92671d;
+        --amber-pale: #faf2df;
+        --shadow: 0 18px 50px rgb(34 54 44 / 7%);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        color: var(--ink);
+        background:
+          radial-gradient(ellipse at 86% 4%, rgb(224 239 229 / 62%), transparent 29rem),
+          var(--paper);
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        line-height: 1.5;
+      }
+
+      button,
+      textarea {
+        font: inherit;
+      }
+
+      button {
+        cursor: pointer;
+      }
+
+      .shell {
+        width: min(1120px, calc(100% - 48px));
+        margin: 0 auto;
+      }
+
+      .topbar {
+        display: flex;
+        height: 78px;
+        align-items: center;
+        justify-content: space-between;
+        border-bottom: 1px solid rgb(29 41 37 / 8%);
+      }
+
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 11px;
+        color: var(--ink);
+        font-size: 19px;
+        font-weight: 750;
+        letter-spacing: -0.04em;
+        text-decoration: none;
+      }
+
+      .brand-mark {
+        display: grid;
+        width: 34px;
+        height: 34px;
+        place-items: center;
+        border-radius: 11px;
+        color: white;
+        background: var(--green);
+      }
+
+      .brand-mark svg {
+        width: 19px;
+        height: 19px;
+      }
+
+      .top-note {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--muted);
+        font-size: 13px;
+        font-weight: 550;
+      }
+
+      .status-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #d3a344;
+        box-shadow: 0 0 0 3px #f7efd9;
+      }
+
+      main {
+        padding: 62px 0 88px;
+      }
+
+      .intro {
+        max-width: 720px;
+        margin-bottom: 35px;
+      }
+
+      .eyebrow {
+        margin: 0 0 13px;
+        color: var(--green);
+        font-size: 12px;
+        font-weight: 750;
+        letter-spacing: 0.13em;
+        text-transform: uppercase;
+      }
+
+      h1 {
+        margin: 0;
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: clamp(40px, 6vw, 60px);
+        font-weight: 500;
+        letter-spacing: -0.055em;
+        line-height: 1.04;
+      }
+
+      .intro-copy {
+        max-width: 570px;
+        margin: 17px 0 0;
+        color: var(--muted);
+        font-size: 16px;
+      }
+
+      .workspace {
+        display: grid;
+        grid-template-columns: minmax(0, 1.35fr) minmax(265px, 0.65fr);
+        gap: 22px;
+        align-items: start;
+      }
+
+      .panel {
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        background: var(--surface);
+        box-shadow: var(--shadow);
+      }
+
+      .compose {
+        padding: 25px;
+      }
+
+      .panel-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 17px;
+      }
+
+      .panel-heading h2,
+      .side-panel h2 {
+        margin: 0;
+        font-size: 15px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+
+      .step {
+        color: #8a9690;
+        font-size: 12px;
+        font-weight: 650;
+      }
+
+      .input-wrap {
+        position: relative;
+      }
+
+      textarea {
+        display: block;
+        width: 100%;
+        min-height: 176px;
+        resize: vertical;
+        padding: 17px 18px 39px;
+        border: 1px solid #dfe6e1;
+        border-radius: 12px;
+        outline: none;
+        color: var(--ink);
+        background: #fcfdfb;
+        font-size: 15px;
+        line-height: 1.7;
+        transition: border-color 160ms ease, box-shadow 160ms ease;
+      }
+
+      textarea::placeholder {
+        color: #a0aaa4;
+      }
+
+      textarea:focus {
+        border-color: #6da58e;
+        box-shadow: 0 0 0 4px rgb(35 117 91 / 10%);
+      }
+
+      .char-count {
+        position: absolute;
+        right: 15px;
+        bottom: 12px;
+        color: #929d97;
+        font-size: 11px;
+      }
+
+      .form-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        margin-top: 17px;
+      }
+
+      .privacy-note {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      .privacy-note svg {
+        width: 15px;
+        height: 15px;
+        color: var(--green);
+      }
+
+      .button-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .button {
+        display: inline-flex;
+        min-height: 43px;
+        align-items: center;
+        justify-content: center;
+        gap: 9px;
+        padding: 0 16px;
+        border: 1px solid transparent;
+        border-radius: 10px;
+        font-size: 13px;
+        font-weight: 700;
+        transition: transform 140ms ease, background 140ms ease, border-color 140ms ease;
+      }
+
+      .button:active {
+        transform: translateY(1px);
+      }
+
+      .button-secondary {
+        border-color: var(--line);
+        color: #59665f;
+        background: white;
+      }
+
+      .button-secondary:hover {
+        border-color: #c8d3cb;
+        background: #f8faf8;
+      }
+
+      .button-primary {
+        color: white;
+        background: var(--green);
+      }
+
+      .button-primary:hover {
+        background: var(--green-dark);
+      }
+
+      .button-primary:disabled {
+        cursor: wait;
+        opacity: 0.72;
+      }
+
+      .button-primary svg {
+        width: 15px;
+        height: 15px;
+      }
+
+      .side-panel {
+        padding: 23px;
+      }
+
+      .side-title {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 17px;
+      }
+
+      .side-icon {
+        display: grid;
+        width: 34px;
+        height: 34px;
+        flex: 0 0 auto;
+        place-items: center;
+        border-radius: 10px;
+        color: var(--green);
+        background: var(--green-pale);
+      }
+
+      .side-icon svg {
+        width: 17px;
+        height: 17px;
+      }
+
+      .side-panel p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.65;
+      }
+
+      .workflow {
+        display: grid;
+        gap: 14px;
+        margin: 21px 0 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .workflow li {
+        display: flex;
+        align-items: flex-start;
+        gap: 11px;
+      }
+
+      .workflow-number {
+        display: grid;
+        width: 23px;
+        height: 23px;
+        flex: 0 0 auto;
+        place-items: center;
+        border: 1px solid #dce6df;
+        border-radius: 50%;
+        color: var(--green);
+        font-size: 11px;
+        font-weight: 750;
+      }
+
+      .workflow-copy strong {
+        display: block;
+        margin: 1px 0 2px;
+        font-size: 12px;
+        font-weight: 700;
+      }
+
+      .workflow-copy span {
+        display: block;
+        color: var(--muted);
+        font-size: 11px;
+        line-height: 1.45;
+      }
+
+      .demo-banner {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        margin-top: 22px;
+        padding: 12px;
+        border: 1px solid #efe3c5;
+        border-radius: 11px;
+        color: #78571d;
+        background: var(--amber-pale);
+      }
+
+      .demo-banner svg {
+        width: 16px;
+        height: 16px;
+        flex: 0 0 auto;
+        margin-top: 1px;
+      }
+
+      .demo-banner span {
+        font-size: 11px;
+        line-height: 1.55;
+      }
+
+      .results {
+        display: none;
+        margin-top: 25px;
+      }
+
+      .results.visible {
+        display: block;
+      }
+
+      .results-head {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 16px;
+        margin-bottom: 14px;
+      }
+
+      .results-head h2 {
+        margin: 0;
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: 29px;
+        font-weight: 500;
+        letter-spacing: -0.04em;
+      }
+
+      .results-meta {
+        margin: 4px 0 0;
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      .result-card {
+        margin-top: 12px;
+        padding: 20px 22px;
+      }
+
+      .claim-top {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 14px;
+      }
+
+      .claim-id {
+        margin: 0 0 7px;
+        color: #8a9690;
+        font-size: 10px;
+        font-weight: 750;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+      }
+
+      .claim-text {
+        margin: 0;
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: 20px;
+        letter-spacing: -0.025em;
+        line-height: 1.35;
+      }
+
+      .verdict {
+        display: inline-flex;
+        flex: 0 0 auto;
+        align-items: center;
+        gap: 7px;
+        padding: 7px 10px;
+        border-radius: 20px;
+        color: var(--amber);
+        background: var(--amber-pale);
+        font-size: 10px;
+        font-weight: 750;
+        letter-spacing: 0.035em;
+        text-transform: uppercase;
+      }
+
+      .verdict-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: currentColor;
+      }
+
+      .claim-explanation {
+        margin: 14px 0 0;
+        color: #58665f;
+        font-size: 13px;
+        line-height: 1.65;
+      }
+
+      .result-section {
+        margin-top: 18px;
+        padding-top: 15px;
+        border-top: 1px solid #edf0ed;
+      }
+
+      .result-section h3 {
+        margin: 0 0 9px;
+        color: #7a8780;
+        font-size: 10px;
+        font-weight: 750;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+      }
+
+      .source-list,
+      .check-list,
+      .timeline-list {
+        display: grid;
+        gap: 8px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .source-link {
+        color: var(--green-dark);
+        font-size: 12px;
+        font-weight: 650;
+        text-decoration-thickness: 1px;
+        text-underline-offset: 3px;
+      }
+
+      .source-detail,
+      .empty-detail {
+        margin: 3px 0 0;
+        color: var(--muted);
+        font-size: 11px;
+        line-height: 1.55;
+      }
+
+      .check-item,
+      .timeline-list li {
+        color: #58665f;
+        font-size: 11px;
+        line-height: 1.55;
+      }
+
+      .check-mark {
+        display: inline-block;
+        width: 16px;
+        color: var(--green);
+        font-weight: 800;
+      }
+
+      .check-mark.failed {
+        color: #b16b43;
+      }
+
+      .error {
+        display: none;
+        margin-top: 14px;
+        padding: 12px 14px;
+        border: 1px solid #f0d4ce;
+        border-radius: 10px;
+        color: #8d3b31;
+        background: #fff5f3;
+        font-size: 13px;
+      }
+
+      .error.visible {
+        display: block;
+      }
+
+      .spinner {
+        width: 14px;
+        height: 14px;
+        border: 2px solid rgb(255 255 255 / 45%);
+        border-top-color: white;
+        border-radius: 50%;
+        animation: spin 700ms linear infinite;
+      }
+
+      @keyframes spin {
+        to { transform: rotate(360deg); }
+      }
+
+      .footer {
+        display: flex;
+        justify-content: space-between;
+        gap: 18px;
+        margin-top: 50px;
+        padding-top: 17px;
+        border-top: 1px solid var(--line);
+        color: #8a9690;
+        font-size: 11px;
+      }
+
+      @media (max-width: 760px) {
+        .shell {
+          width: min(100% - 32px, 560px);
+        }
+
+        main {
+          padding: 42px 0 60px;
+        }
+
+        .workspace {
+          grid-template-columns: 1fr;
+        }
+
+        .side-panel {
+          order: 2;
+        }
+
+        .intro {
+          margin-bottom: 25px;
+        }
+      }
+
+      @media (max-width: 520px) {
+        .topbar {
+          height: 66px;
+        }
+
+        .top-note {
+          font-size: 11px;
+        }
+
+        .compose {
+          padding: 18px;
+        }
+
+        .form-footer {
+          align-items: stretch;
+          flex-direction: column;
+        }
+
+        .privacy-note {
+          order: 2;
+        }
+
+        .button-row {
+          justify-content: flex-end;
+        }
+
+        .results-head {
+          align-items: flex-start;
+          flex-direction: column;
+        }
+
+        .claim-top {
+          flex-direction: column;
+        }
+
+        .footer {
+          flex-direction: column;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          scroll-behavior: auto !important;
+          animation-duration: 0.01ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: 0.01ms !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="Verity home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <path d="m5 12.5 4.2 4.2L19 7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </span>
+          verity
+        </a>
+        <div class="top-note"><span class="status-dot"></span> Research preview</div>
+      </header>
+
+      <main>
+        <section class="intro" aria-labelledby="page-title">
+          <p class="eyebrow">A clearer look at what’s being claimed</p>
+          <h1>Pause. Check.<br />Know better.</h1>
+          <p class="intro-copy">
+            Paste a statement to break it into checkable claims and review how
+            each one is assessed.
+          </p>
+        </section>
+
+        <div class="workspace">
+          <section class="panel compose" aria-labelledby="compose-title">
+            <div class="panel-heading">
+              <h2 id="compose-title">What would you like to check?</h2>
+              <span class="step">STEP 01 / 01</span>
+            </div>
+            <form id="check-form">
+              <label for="claim-input" class="visually-hidden">Statement to check</label>
+              <div class="input-wrap">
+                <textarea
+                  id="claim-input"
+                  name="text"
+                  maxlength="3000"
+                  placeholder="Paste a quote, headline, statistic, or statement…"
+                  required
+                ></textarea>
+                <span class="char-count" id="char-count">0 / 3000</span>
+              </div>
+              <div class="form-footer">
+                <div class="privacy-note">
+                  <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <path d="M10 2.5 4 5v4.3c0 3.8 2.6 6.7 6 8.2 3.4-1.5 6-4.4 6-8.2V5l-6-2.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+                    <path d="m7.5 9.9 1.7 1.7 3.5-3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                  Your statement is analyzed by this app’s API.
+                </div>
+                <div class="button-row">
+                  <button class="button button-secondary" type="button" id="clear-button">Clear</button>
+                  <button class="button button-primary" type="submit" id="submit-button">
+                    <span id="button-label">Check statement</span>
+                    <svg id="submit-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                      <path d="M4 10h11m-4.5-4.5L15 10l-4.5 4.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            </form>
+            <div class="error" id="error-message" role="alert"></div>
+          </section>
+
+          <aside class="panel side-panel" aria-labelledby="how-title">
+            <div class="side-title">
+              <span class="side-icon" aria-hidden="true">
+                <svg viewBox="0 0 20 20" fill="none">
+                  <path d="M10 2.5v2m0 11v2m7.5-7.5h-2m-11 0h-2m12.8-5.3-1.4 1.4M4.1 15.9l-1.4 1.4m14.6 0-1.4-1.4M4.1 4.1 2.7 2.7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+                  <circle cx="10" cy="10" r="4" stroke="currentColor" stroke-width="1.5" />
+                </svg>
+              </span>
+              <h2 id="how-title">A thoughtful process</h2>
+            </div>
+            <p>Each statement is broken down so individual claims can be considered on their own.</p>
+            <ol class="workflow">
+              <li>
+                <span class="workflow-number">1</span>
+                <div class="workflow-copy"><strong>Separate the claims</strong><span>Find distinct, checkable statements.</span></div>
+              </li>
+              <li>
+                <span class="workflow-number">2</span>
+                <div class="workflow-copy"><strong>Gather evidence</strong><span>Review sources and their context.</span></div>
+              </li>
+              <li>
+                <span class="workflow-number">3</span>
+                <div class="workflow-copy"><strong>Show the reasoning</strong><span>See the verdict, checks, and caveats.</span></div>
+              </li>
+            </ol>
+            <div class="demo-banner">
+              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <path d="M10 2.5 18 17H2l8-14.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+                <path d="M10 7v4m0 2.5v.1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+              </svg>
+              <span><strong>Demo mode:</strong> live search and evidence review are not connected. Claims will be marked unverifiable.</span>
+            </div>
+          </aside>
+        </div>
+
+        <section class="results" id="results" aria-labelledby="results-title" aria-live="polite">
+          <div class="results-head">
+            <div>
+              <p class="eyebrow">Your report</p>
+              <h2 id="results-title">Claim breakdown</h2>
+              <p class="results-meta" id="results-meta"></p>
+            </div>
+          </div>
+          <div id="claim-results"></div>
+          <article class="panel result-card" id="timeline-card" hidden>
+            <div class="result-section" style="margin-top: 0; padding-top: 0; border-top: 0">
+              <h3>What happened</h3>
+              <ol class="timeline-list" id="timeline-list"></ol>
+            </div>
+          </article>
+        </section>
+
+        <footer class="footer">
+          <span>Verity · Research preview</span>
+          <span>Always examine the evidence and context for yourself.</span>
+        </footer>
+      </main>
+    </div>
+
+    <style>
+      .visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        clip-path: inset(50%);
+      }
+    </style>
+    <script>
+      const form = document.querySelector("#check-form");
+      const input = document.querySelector("#claim-input");
+      const charCount = document.querySelector("#char-count");
+      const submitButton = document.querySelector("#submit-button");
+      const buttonLabel = document.querySelector("#button-label");
+      const submitIcon = document.querySelector("#submit-icon");
+      const errorMessage = document.querySelector("#error-message");
+      const results = document.querySelector("#results");
+      const claimResults = document.querySelector("#claim-results");
+      const resultsMeta = document.querySelector("#results-meta");
+      const timelineCard = document.querySelector("#timeline-card");
+      const timelineList = document.querySelector("#timeline-list");
+
+      function escapeHtml(value) {
+        return String(value ?? "").replace(/[&<>"']/g, (character) => ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;",
+        })[character]);
+      }
+
+      function safeUrl(value) {
+        try {
+          const url = new URL(value);
+          return ["http:", "https:"].includes(url.protocol) ? url.href : null;
+        } catch {
+          return null;
+        }
+      }
+
+      function formatLabel(value) {
+        return String(value || "unverifiable").replaceAll("_", " ");
+      }
+
+      function renderReport(report) {
+        const claims = Array.isArray(report.claims) ? report.claims : [];
+        resultsMeta.textContent = `${claims.length} ${claims.length === 1 ? "claim" : "claims"} · ${report.created_at || "Date unavailable"}`;
+        claimResults.innerHTML = claims.map((item, index) => {
+          const claim = item.claim || {};
+          const sources = Array.isArray(item.sources) ? item.sources : [];
+          const checks = Array.isArray(item.checks) ? item.checks : [];
+          const sourceMarkup = sources.length
+            ? `<ul class="source-list">${sources.map((source) => {
+                const url = safeUrl(source.url);
+                const title = escapeHtml(source.title || source.url || "Untitled source");
+                return `<li>${url ? `<a class="source-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${title}</a>` : `<span class="source-link">${title}</span>`}<p class="source-detail">${escapeHtml([source.publisher, source.published_date].filter(Boolean).join(" · "))}${source.excerpt ? ` — ${escapeHtml(source.excerpt)}` : ""}</p></li>`;
+              }).join("")}</ul>`
+            : '<p class="empty-detail">No sources were retrieved. This result is not a verified fact-check.</p>';
+          const checksMarkup = checks.length
+            ? `<ul class="check-list">${checks.map((check) => `<li class="check-item"><span class="check-mark${check.passed ? "" : " failed"}">${check.passed ? "✓" : "!"}</span>${escapeHtml(check.detail || check.name)}</li>`).join("")}</ul>`
+            : '<p class="empty-detail">No source checks were available.</p>';
+          return `<article class="panel result-card">
+            <div class="claim-top">
+              <div><p class="claim-id">${escapeHtml(claim.id || `Claim ${index + 1}`)}</p><p class="claim-text">${escapeHtml(claim.text || "No claim text returned.")}</p></div>
+              <span class="verdict"><span class="verdict-dot"></span>${escapeHtml(formatLabel(item.verdict))}</span>
+            </div>
+            <p class="claim-explanation">${escapeHtml(item.explanation || "No explanation was provided.")}</p>
+            <div class="result-section"><h3>Sources · ${sources.length}</h3>${sourceMarkup}</div>
+            <div class="result-section"><h3>Source checks · ${checks.length}</h3>${checksMarkup}</div>
+          </article>`;
+        }).join("") || '<article class="panel result-card"><p class="empty-detail">No checkable claims were found in this statement.</p></article>';
+
+        const timeline = Array.isArray(report.timeline) ? report.timeline : [];
+        timelineList.innerHTML = timeline.map((entry) => `<li>${escapeHtml(entry)}</li>`).join("");
+        timelineCard.hidden = timeline.length === 0;
+        results.classList.add("visible");
+        results.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+
+      input.addEventListener("input", () => {
+        charCount.textContent = `${input.value.length} / 3000`;
+      });
+
+      document.querySelector("#clear-button").addEventListener("click", () => {
+        input.value = "";
+        charCount.textContent = "0 / 3000";
+        errorMessage.textContent = "";
+        errorMessage.classList.remove("visible");
+        input.focus();
+      });
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const text = input.value.trim();
+        errorMessage.textContent = "";
+        errorMessage.classList.remove("visible");
+        if (!text) {
+          errorMessage.textContent = "Enter a statement before checking.";
+          errorMessage.classList.add("visible");
+          input.focus();
+          return;
+        }
+
+        submitButton.disabled = true;
+        buttonLabel.textContent = "Checking…";
+        submitIcon.hidden = true;
+        const spinner = document.createElement("span");
+        spinner.className = "spinner";
+        spinner.setAttribute("aria-hidden", "true");
+        submitButton.append(spinner);
+
+        try {
+          const response = await fetch("/check", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text }),
+          });
+          if (!response.ok) {
+            const detail = await response.text();
+            throw new Error(detail || `Request failed (${response.status}).`);
+          }
+          renderReport(await response.json());
+        } catch (error) {
+          errorMessage.textContent = `Could not check this statement. ${error.message}`;
+          errorMessage.classList.add("visible");
+        } finally {
+          spinner.remove();
+          submitIcon.hidden = false;
+          buttonLabel.textContent = "Check statement";
+          submitButton.disabled = false;
+        }
+      });
+    </script>
+  </body>
+</html>
